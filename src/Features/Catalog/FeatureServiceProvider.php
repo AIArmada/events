@@ -8,6 +8,8 @@ use AIArmada\Events\Contracts\EventCloneService;
 use AIArmada\Events\Contracts\EventImportScopeValidator;
 use AIArmada\Events\Contracts\EventLifecycleWorkflow;
 use AIArmada\Events\Contracts\EventReferenceResolver;
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
+use AIArmada\Events\Contracts\EventScopeCloner;
 use AIArmada\Events\Contracts\EventTemplateService;
 use AIArmada\Events\Contracts\EventTranslationProvider;
 use AIArmada\Events\Features\Catalog\Actions\DefaultEventCloneService;
@@ -29,15 +31,19 @@ use AIArmada\Events\Features\Catalog\Queries\DefaultEventTranslationProvider;
 use AIArmada\Events\Features\Catalog\Queries\EloquentCatalogApi;
 use AIArmada\Events\Features\Catalog\Queries\OwnerScopedEventImportValidator;
 use AIArmada\Events\Features\Catalog\Support\EventDeletionScope;
-use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Events\Platform\ModelResolver;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
+        $app->when(Actions\CloneEventContentsAction::class)->needs('$cloners')->give(static fn (): iterable => $app->tagged(EventScopeCloner::class));
+        $app->when(Actions\DeleteCatalogScopeDependents::class)->needs('$deleters')->give(static fn (): iterable => $app->tagged(EventScopeCascadeDeleter::class));
+
         $this->defaultModelConfig('event', Event::class);
         $this->defaultModelConfig('occurrence', EventOccurrence::class);
         $this->defaultModelConfig('session', EventSession::class);
@@ -65,7 +71,7 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(EventImportScopeValidator::class, OwnerScopedEventImportValidator::class);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
         Gate::policy(ModelResolver::eventClass(), EventPolicy::class);
         Gate::policy(ModelResolver::occurrenceClass(), EventOccurrencePolicy::class);

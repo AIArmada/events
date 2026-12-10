@@ -6,6 +6,7 @@ namespace AIArmada\Events\Features\Attendance;
 
 use AIArmada\Events\Contracts\EventAdministrativeCheckIn;
 use AIArmada\Events\Contracts\EventCheckInService;
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
 use AIArmada\Events\Features\Attendance\Actions\DefaultEventAdministrativeCheckIn;
 use AIArmada\Events\Features\Attendance\Actions\DefaultEventCheckInService;
 use AIArmada\Events\Features\Attendance\Actions\DeleteAttendanceScopeDependents;
@@ -15,13 +16,16 @@ use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Attendance\Models\EventHeadcountLog;
 use AIArmada\Events\Features\Attendance\Models\EventWalkIn;
 use AIArmada\Events\Features\Attendance\Queries\EloquentAttendanceApi;
-use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
-use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
+        $app->tag(Extensions\AttendanceDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
+
         $this->defaultModelConfig('attendance', EventAttendance::class);
         $this->defaultModelConfig('walk_in', EventWalkIn::class);
         $this->defaultModelConfig('headcount_log', EventHeadcountLog::class);
@@ -32,8 +36,6 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(ParticipantAttendanceDeletion::class, DeleteAttendanceScopeDependents::class);
         $app->bind(AttendanceApi::class, EloquentAttendanceApi::class);
     }
-
-    public function boot(Application $app): void {}
 
     /**
      * @param  class-string  $model

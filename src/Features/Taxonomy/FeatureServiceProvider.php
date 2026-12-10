@@ -5,21 +5,27 @@ declare(strict_types=1);
 namespace AIArmada\Events\Features\Taxonomy;
 
 use AIArmada\Events\Contracts\EventClassificationResolver;
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
+use AIArmada\Events\Contracts\EventScopeCloner;
 use AIArmada\Events\Contracts\EventTaxonomyHierarchy;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\Events\Features\Taxonomy\Queries\DefaultEventClassificationResolver;
 use AIArmada\Events\Features\Taxonomy\Queries\EventTaxonomyHierarchyService;
-use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Events\Platform\SharedCatalogPolicy;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
+        $app->tag(Extensions\TaxonomyDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
+        $app->tag(Extensions\TaxonomyCloneScopeExtension::class, EventScopeCloner::class);
+
         if (config('events.models.classification') === null) {
             config(['events.models.classification' => EventClassification::class]);
         }
@@ -31,7 +37,7 @@ final class FeatureModule implements FeatureModuleContract
         }
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
         foreach ([EventTaxonomy::class, EventTerm::class] as $model) {
             if (Gate::getPolicyFor($model) === null) {

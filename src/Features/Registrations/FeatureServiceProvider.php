@@ -8,6 +8,8 @@ use AIArmada\Events\Contracts\EventRefundEligibility;
 use AIArmada\Events\Contracts\EventRegistrationEligibility;
 use AIArmada\Events\Contracts\EventRegistrationQuestionResolver;
 use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
+use AIArmada\Events\Contracts\EventScopeCloner;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Events\EventRegistrationCancelled;
 use AIArmada\Events\Features\Registrations\Actions\DefaultRegistrationService;
@@ -27,16 +29,22 @@ use AIArmada\Events\Features\Registrations\Queries\EloquentParticipantAttendance
 use AIArmada\Events\Features\Registrations\Queries\EloquentRegistrationDeletionPreflight;
 use AIArmada\Events\Features\Registrations\Queries\EloquentRegistrationsApi;
 use AIArmada\Events\Features\Registrations\Support\RegistrationDeletionBatch;
-use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Events\Platform\ModelResolver;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
+        $app->when(Actions\DeleteRegistrationDependents::class)->needs('$deleters')->give(static fn (): iterable => $app->tagged(EventScopeCascadeDeleter::class));
+
+        $app->tag(Extensions\RegistrationsDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
+        $app->tag(Extensions\RegistrationsCloneScopeExtension::class, EventScopeCloner::class);
+
         $this->defaultModelConfig('registration', EventRegistration::class);
         $app->instance('events.model-type.registration', EventRegistration::class);
         $this->defaultModelConfig('registration_question', EventRegistrationQuestion::class);
@@ -54,8 +62,10 @@ final class FeatureModule implements FeatureModuleContract
         $app->bind(RegistrationsApi::class, EloquentRegistrationsApi::class);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
+        $app = $this->app;
+
         Gate::policy(ModelResolver::registrationClass(), EventRegistrationPolicy::class);
 
         $app->make(Dispatcher::class)

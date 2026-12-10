@@ -4,27 +4,33 @@ declare(strict_types=1);
 
 namespace AIArmada\Events\Features\Venues;
 
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
+use AIArmada\Events\Contracts\EventScopeCloner;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Events\Features\Venues\Models\FacilityType;
 use AIArmada\Events\Features\Venues\Models\Venue;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
-use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Events\Platform\ModelResolver;
 use AIArmada\Events\Platform\SharedCatalogPolicy;
-use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
+        $app->tag(Extensions\VenuesDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
+        $app->tag(Extensions\VenuesCloneScopeExtension::class, EventScopeCloner::class);
+
         $this->defaultModelConfig('venue', Venue::class);
         $this->defaultModelConfig('venue_space', VenueSpace::class);
         $this->defaultModelConfig('location', EventLocation::class);
         $this->defaultModelConfig('facility', FacilityType::class);
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
         foreach ([ModelResolver::venueClass(), ModelResolver::venueSpaceClass()] as $model) {
             if (Gate::getPolicyFor($model) === null) {

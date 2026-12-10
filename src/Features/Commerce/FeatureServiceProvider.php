@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Events\PaymentRefunded;
 use AIArmada\Events\Contracts\EventCheckoutIntentResolver;
 use AIArmada\Events\Contracts\EventOrderItemFulfillmentResolver;
 use AIArmada\Events\Contracts\EventPassIssuanceService;
+use AIArmada\Events\Contracts\EventScopeCascadeDeleter;
 use AIArmada\Events\Events\EventFreeRegistrationConfirmed;
 use AIArmada\Events\Events\EventRegistrationCancelled;
 use AIArmada\Events\Events\EventRegistrationRefunded;
@@ -33,7 +34,6 @@ use AIArmada\Events\Features\Commerce\EntryPoints\Listeners\SyncEventOrderRegist
 use AIArmada\Events\Features\Commerce\Queries\DefaultEventCheckoutIntentResolver;
 use AIArmada\Events\Features\Commerce\Queries\DefaultEventOrderItemFulfillmentResolver;
 use AIArmada\Events\Platform\CommerceIntegration;
-use AIArmada\Events\Platform\FeatureModule as FeatureModuleContract;
 use AIArmada\Orders\Events\OrderCanceled;
 use AIArmada\Orders\Events\OrderFulfillmentRequired;
 use AIArmada\Orders\Events\OrderRefunded;
@@ -42,12 +42,17 @@ use AIArmada\Ticketing\Events\PassIssued;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
 use RuntimeException;
 
-final class FeatureModule implements FeatureModuleContract
+final class FeatureServiceProvider extends ServiceProvider
 {
-    public function register(Application $app): void
+    public function register(): void
     {
+        $app = $this->app;
+
+        $app->tag(Extensions\CommerceDeleteCascadeExtension::class, EventScopeCascadeDeleter::class);
+
         $this->bindCheckoutIntentResolver($app);
         $this->bindOrderItemFulfillmentResolver($app);
 
@@ -58,8 +63,10 @@ final class FeatureModule implements FeatureModuleContract
         }
     }
 
-    public function boot(Application $app): void
+    public function boot(): void
     {
+        $app = $this->app;
+
         $dispatcher = $app->make(Dispatcher::class);
 
         if (class_exists(PassIssued::class) && config('events.features.auto_allocate_seats', true)) {
